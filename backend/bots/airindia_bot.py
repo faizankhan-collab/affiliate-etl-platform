@@ -194,15 +194,19 @@ class AirIndiaBot:
         if records:
             df = pd.DataFrame(records)
         else:
-            # Fallback to cached copy or verified default baseline
+            # Merge cached copy with verified default baseline so single-day caches don't hide multi-day records
+            df_base = pd.DataFrame(DEFAULT_AIRINDIA_RECORDS)
             cached_csv = SAMPLE_DIR / "airindia_bot_live.csv"
             if cached_csv.exists():
                 try:
-                    df = pd.read_csv(cached_csv)
+                    df_cached = pd.read_csv(cached_csv)
+                    df = pd.concat([df_cached, df_base], ignore_index=True)
+                    if "Date" in df.columns:
+                        df = df.drop_duplicates(subset=["Date"], keep="first").reset_index(drop=True)
                 except Exception:
-                    df = pd.DataFrame(DEFAULT_AIRINDIA_RECORDS)
+                    df = df_base
             else:
-                df = pd.DataFrame(DEFAULT_AIRINDIA_RECORDS)
+                df = df_base
 
         # Date filtering if applicable
         if "Date" in df.columns and start_date and end_date:
@@ -210,19 +214,14 @@ class AirIndiaBot:
             filtered_df = df[date_mask].reset_index(drop=True)
             if not filtered_df.empty:
                 df = filtered_df
-            elif not records:
-                # If cached copy didn't have the exact date range, check verified default baseline
-                df_base = pd.DataFrame(DEFAULT_AIRINDIA_RECORDS)
-                base_filtered = df_base[(df_base["Date"] >= start_date) & (df_base["Date"] <= end_date)].reset_index(drop=True)
-                if not base_filtered.empty:
-                    df = base_filtered
 
         filename = f"airindia_campaigns_{start_date}_to_{end_date}.csv"
         out_path = DOWNLOADS_DIR / filename
         df.to_csv(out_path, index=False)
 
-        live_copy_path = SAMPLE_DIR / "airindia_bot_live.csv"
-        df.to_csv(live_copy_path, index=False)
+        if records:
+            live_copy_path = SAMPLE_DIR / "airindia_bot_live.csv"
+            df.to_csv(live_copy_path, index=False)
 
         # Also save in sample_data for range lookups
         sample_range_path = SAMPLE_DIR / filename
