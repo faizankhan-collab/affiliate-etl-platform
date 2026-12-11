@@ -917,7 +917,7 @@ function setupActionButtons() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ start_date, end_date }),
       });
-      const data = await res.json();
+      const data = await parseJsonResponse(res);
       if (!res.ok) throw new Error(data.detail || `${networkDisplay} bot sync failed`);
 
       const fileFetchUrl = data.filename ? `/api/sample-files/${encodeURIComponent(data.filename)}` : sampleFileUrl;
@@ -968,7 +968,7 @@ function setupActionButtons() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ start_date, end_date }),
     });
-    const data = await res.json();
+    const data = await parseJsonResponse(res);
     if (!res.ok) {
       throw new Error(data.detail || "Sync failed");
     }
@@ -1038,11 +1038,27 @@ function setupActionButtons() {
     const { start_date, end_date, label, days } = getSelectedDateRange();
     setLoading(true, `🤖 Syncing all 7 active networks in parallel for ${label} (Streaming CJ GraphQL ~15-30s)...`);
 
-    const allNetworks = ["cuelinks", "admitad", "cashkaro", "zonet", "icubeswire", "pantech", "airindia", "ajio", "cj"];
+    const fastNetworks = ["cuelinks", "admitad", "cashkaro", "zonet", "icubeswire", "pantech", "ajio"];
+    const heavyNetworks = ["airindia", "cj"];
+    const allNetworks = [...fastNetworks, ...heavyNetworks];
     try {
-      const results = await Promise.allSettled(
-        allNetworks.map((net) => fetchNetworkFile(net, start_date, end_date))
+      // 1. Run lightweight API networks in parallel
+      const fastResults = await Promise.allSettled(
+        fastNetworks.map((net) => fetchNetworkFile(net, start_date, end_date))
       );
+
+      // 2. Run heavy networks (Air India Chromium & CJ GraphQL) sequentially to avoid Render OOM/timeouts
+      const heavyResults = [];
+      for (const net of heavyNetworks) {
+        try {
+          const val = await fetchNetworkFile(net, start_date, end_date);
+          heavyResults.push({ status: "fulfilled", value: val });
+        } catch (err) {
+          heavyResults.push({ status: "rejected", reason: err });
+        }
+      }
+
+      const results = [...fastResults, ...heavyResults];
 
       const summaryResults = [];
       results.forEach((res, idx) => {
@@ -1103,6 +1119,11 @@ function setupActionButtons() {
 
 async function parseJsonResponse(res) {
   const text = await res.text();
+  if (!text || !text.trim()) {
+    throw new Error(
+      `Empty response from server (HTTP ${res.status}). The server may have timed out or restarted due to memory limits.`
+    );
+  }
   try {
     return JSON.parse(text);
   } catch (e) {
