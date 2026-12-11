@@ -88,30 +88,6 @@ class AirIndiaBot:
         records = []
         scrape_error = None
 
-        # Fast cache-first check: if we already have full coverage for this range, return instantly (<50ms)
-        if not force_refresh and start_date and end_date:
-            df_base = pd.DataFrame(DEFAULT_AIRINDIA_RECORDS)
-            cached_csv = SAMPLE_DIR / "airindia_bot_live.csv"
-            if cached_csv.exists():
-                try:
-                    df_cached = pd.read_csv(cached_csv)
-                    df_merged = pd.concat([df_cached, df_base], ignore_index=True)
-                    if "Date" in df_merged.columns:
-                        df_merged = df_merged.drop_duplicates(subset=["Date"], keep="first")
-                except Exception:
-                    df_merged = df_base
-            else:
-                df_merged = df_base
-
-            if "Date" in df_merged.columns:
-                covered = df_merged[(df_merged["Date"] >= start_date) & (df_merged["Date"] <= end_date)].reset_index(drop=True)
-                if not covered.empty and covered["Date"].min() <= start_date and covered["Date"].max() >= end_date:
-                    filename = f"airindia_campaigns_{start_date}_to_{end_date}.csv"
-                    out_path = DOWNLOADS_DIR / filename
-                    covered.to_csv(out_path, index=False)
-                    with open(out_path, "rb") as f:
-                        return f.read(), filename, covered
-
         skip_playwright = os.getenv("AIRINDIA_SKIP_PLAYWRIGHT", "").lower() == "true"
 
         if not skip_playwright:
@@ -132,12 +108,18 @@ class AirIndiaBot:
                         viewport={"width": 1600, "height": 1000},
                         user_agent="Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36",
                     )
+                    await page.route(
+                        "**/*",
+                        lambda route: route.abort()
+                        if route.request.resource_type in ("image", "media", "font")
+                        else route.continue_(),
+                    )
 
-                    await page.goto(self.workspace_url, wait_until="domcontentloaded", timeout=12000)
+                    await page.goto(self.workspace_url, wait_until="domcontentloaded", timeout=9000)
                     try:
-                        await page.wait_for_selector("table, [role='grid']", timeout=8000)
+                        await page.wait_for_selector("table, [role='grid']", timeout=5000)
                     except Exception:
-                        await page.wait_for_timeout(1500)
+                        await page.wait_for_timeout(1000)
 
                     # 1. Dismiss Adobe usage data modal if present
                     try:
