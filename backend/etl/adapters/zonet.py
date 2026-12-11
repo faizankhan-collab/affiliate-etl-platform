@@ -80,7 +80,7 @@ class ZonetAdapter(BaseNetworkAdapter):
             exclude_keywords=["conversions", "clicks", "actions"],
         )
 
-        if payout_col and pending_col:
+        if payout_col and pending_col and "approved" in payout_col.lower():
             rev_payout = clean_currency_series(working[payout_col])
             rev_pending = clean_currency_series(working[pending_col])
             working["_clean_rev"] = rev_payout + rev_pending
