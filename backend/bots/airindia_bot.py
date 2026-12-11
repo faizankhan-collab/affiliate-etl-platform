@@ -71,6 +71,7 @@ class AirIndiaBot:
         self,
         start_date: str = "2026-10-01",
         end_date: str = "2026-10-31",
+        force_refresh: bool = False,
     ) -> Tuple[bytes, str, pd.DataFrame]:
         """
         Headless extraction of Air India DoD Funnel report from Adobe Analytics:
@@ -86,6 +87,30 @@ class AirIndiaBot:
         print(f"📡 Querying Air India Adobe Workspace for: {start_date} to {end_date}...")
         records = []
         scrape_error = None
+
+        # Fast cache-first check: if we already have full coverage for this range, return instantly (<50ms)
+        if not force_refresh and start_date and end_date:
+            df_base = pd.DataFrame(DEFAULT_AIRINDIA_RECORDS)
+            cached_csv = SAMPLE_DIR / "airindia_bot_live.csv"
+            if cached_csv.exists():
+                try:
+                    df_cached = pd.read_csv(cached_csv)
+                    df_merged = pd.concat([df_cached, df_base], ignore_index=True)
+                    if "Date" in df_merged.columns:
+                        df_merged = df_merged.drop_duplicates(subset=["Date"], keep="first")
+                except Exception:
+                    df_merged = df_base
+            else:
+                df_merged = df_base
+
+            if "Date" in df_merged.columns:
+                covered = df_merged[(df_merged["Date"] >= start_date) & (df_merged["Date"] <= end_date)].reset_index(drop=True)
+                if not covered.empty and covered["Date"].min() <= start_date and covered["Date"].max() >= end_date:
+                    filename = f"airindia_campaigns_{start_date}_to_{end_date}.csv"
+                    out_path = DOWNLOADS_DIR / filename
+                    covered.to_csv(out_path, index=False)
+                    with open(out_path, "rb") as f:
+                        return f.read(), filename, covered
 
         skip_playwright = os.getenv("AIRINDIA_SKIP_PLAYWRIGHT", "").lower() == "true"
 
