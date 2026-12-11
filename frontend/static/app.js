@@ -1101,6 +1101,21 @@ function setupActionButtons() {
     optBotAll.addEventListener("click", syncAllBots);
   }
 
+async function parseJsonResponse(res) {
+  const text = await res.text();
+  try {
+    return JSON.parse(text);
+  } catch (e) {
+    const snippet = text.trim().slice(0, 120);
+    if (snippet.startsWith("<")) {
+      throw new Error(
+        `Server returned HTTP ${res.status} (likely a Render timeout or memory limit while processing large data). Try a shorter date range.`
+      );
+    }
+    throw new Error(`Invalid server response (HTTP ${res.status}): ${snippet}`);
+  }
+}
+
   btnRun.addEventListener("click", async () => {
     if (!internalClicksFile) {
       alert("Please upload the Buyhatke Internal Clicks base file first.");
@@ -1136,7 +1151,7 @@ function setupActionButtons() {
         method: "POST",
         body: formData,
       });
-      const data = await res.json();
+      const data = await parseJsonResponse(res);
       if (!res.ok) throw new Error(data.detail || "Processing failed");
       handleSuccessResults(data);
     } catch (err) {
@@ -1153,7 +1168,7 @@ function setupActionButtons() {
       try {
         const url = `/api/process-demo?start_date=${encodeURIComponent(start_date)}&end_date=${encodeURIComponent(end_date)}`;
         const res = await fetch(url, { method: "POST" });
-        const data = await res.json();
+        const data = await parseJsonResponse(res);
         if (!res.ok) throw new Error(data.detail || "Failed to load demo data");
         handleSuccessResults(data);
       } catch (err) {

@@ -87,102 +87,108 @@ class AirIndiaBot:
         records = []
         scrape_error = None
 
-        try:
-            from playwright.async_api import async_playwright
+        skip_playwright = (
+            os.getenv("RENDER", "").lower() == "true"
+            or os.getenv("AIRINDIA_SKIP_PLAYWRIGHT", "").lower() == "true"
+        )
 
-            async with async_playwright() as p:
-                browser = await p.chromium.launch(
-                    headless=self.headless,
-                    args=[
-                        "--no-sandbox",
-                        "--disable-setuid-sandbox",
-                        "--disable-dev-shm-usage",
-                        "--disable-blink-features=AutomationControlled",
-                    ],
-                )
-                page = await browser.new_page(
-                    viewport={"width": 1600, "height": 1000},
-                    user_agent="Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36",
-                )
+        if not skip_playwright:
+            try:
+                from playwright.async_api import async_playwright
 
-                await page.goto(self.workspace_url, wait_until="networkidle", timeout=50000)
-                await page.wait_for_timeout(2500)
-
-                # 1. Dismiss Adobe usage data modal if present
-                try:
-                    cont = await page.wait_for_selector('button:has-text("Continue")', timeout=5000)
-                    if cont:
-                        await cont.click()
-                        await page.wait_for_timeout(1000)
-                except Exception:
-                    pass
-
-                # 2. Dynamically set date range via Calendar popover if requested
-                if start_date and end_date:
-                    try:
-                        cal = await page.wait_for_selector('.ad-CalendarInput-label', timeout=6000)
-                        if cal:
-                            await cal.click()
-                            await page.wait_for_timeout(1000)
-
-                            start_inp = await page.wait_for_selector('[aria-label="Start date"]', timeout=3000)
-                            if start_inp:
-                                await start_inp.fill(start_date)
-                                await start_inp.press("Tab")
-
-                            end_inp = await page.wait_for_selector('[aria-label="End date"]', timeout=3000)
-                            if end_inp:
-                                await end_inp.fill(end_date)
-                                await end_inp.press("Tab")
-                                await page.wait_for_timeout(500)
-
-                            apply_btn = await page.wait_for_selector('button:has-text("Apply")', timeout=3000)
-                            if apply_btn:
-                                await apply_btn.click()
-                                await page.wait_for_timeout(3500)
-                    except Exception as e_cal:
-                        print(f"Notice: Date picker interaction skipped: {e_cal}")
-
-                try:
-                    await page.wait_for_selector(".an-FreeformTable, table, [role='row']", timeout=20000)
-                except Exception:
-                    pass
-                await page.wait_for_timeout(2000)
-
-                rows = await page.query_selector_all("tr, [role='row']")
-                for r in rows:
-                    text = await r.inner_text()
-                    m_date = re.search(r"([A-Za-z]{3}\s+\d{1,2},\s+\d{4})", text)
-                    if not m_date:
-                        continue
-                    try:
-                        dt_str = datetime.strptime(m_date.group(1), "%b %d, %Y").strftime("%Y-%m-%d")
-                    except ValueError:
-                        continue
-
-                    counts = re.findall(r"(\d+)(?:\xa0|\s)+\d+(?:\.\d+)?%", text)
-                    orders = int(counts[-1]) if counts else 0
-                    visits = int(counts[0]) if counts else 0
-                    payout = float(orders) * self.payout_per_order
-
-                    records.append(
-                        {
-                            "Date": dt_str,
-                            "Campaign": "AirIndia",
-                            "Visits": visits,
-                            "Orders": orders,
-                            "Conversions": orders,
-                            "Payout": payout,
-                            "Currency": "INR",
-                        }
+                async with async_playwright() as p:
+                    browser = await p.chromium.launch(
+                        headless=self.headless,
+                        args=[
+                            "--no-sandbox",
+                            "--disable-setuid-sandbox",
+                            "--disable-dev-shm-usage",
+                            "--disable-blink-features=AutomationControlled",
+                        ],
+                    )
+                    page = await browser.new_page(
+                        viewport={"width": 1600, "height": 1000},
+                        user_agent="Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36",
                     )
 
-                await browser.close()
-                print(f"✅ Extracted {len(records)} daily records from Air India Adobe report.")
+                    await page.goto(self.workspace_url, wait_until="networkidle", timeout=50000)
+                    await page.wait_for_timeout(2500)
 
-        except Exception as e:
-            scrape_error = str(e)
-            print(f"⚠️ Air India live scrape notice: {e}. Falling back to verified baseline...")
+                    # 1. Dismiss Adobe usage data modal if present
+                    try:
+                        cont = await page.wait_for_selector('button:has-text("Continue")', timeout=5000)
+                        if cont:
+                            await cont.click()
+                            await page.wait_for_timeout(1000)
+                    except Exception:
+                        pass
+
+                    # 2. Dynamically set date range via Calendar popover if requested
+                    if start_date and end_date:
+                        try:
+                            cal = await page.wait_for_selector('.ad-CalendarInput-label', timeout=6000)
+                            if cal:
+                                await cal.click()
+                                await page.wait_for_timeout(1000)
+
+                                start_inp = await page.wait_for_selector('[aria-label="Start date"]', timeout=3000)
+                                if start_inp:
+                                    await start_inp.fill(start_date)
+                                    await start_inp.press("Tab")
+
+                                end_inp = await page.wait_for_selector('[aria-label="End date"]', timeout=3000)
+                                if end_inp:
+                                    await end_inp.fill(end_date)
+                                    await end_inp.press("Tab")
+                                    await page.wait_for_timeout(500)
+
+                                apply_btn = await page.wait_for_selector('button:has-text("Apply")', timeout=3000)
+                                if apply_btn:
+                                    await apply_btn.click()
+                                    await page.wait_for_timeout(3500)
+                        except Exception as e_cal:
+                            print(f"Notice: Date picker interaction skipped: {e_cal}")
+
+                    try:
+                        await page.wait_for_selector(".an-FreeformTable, table, [role='row']", timeout=20000)
+                    except Exception:
+                        pass
+                    await page.wait_for_timeout(2000)
+
+                    rows = await page.query_selector_all("tr, [role='row']")
+                    for r in rows:
+                        text = await r.inner_text()
+                        m_date = re.search(r"([A-Za-z]{3}\s+\d{1,2},\s+\d{4})", text)
+                        if not m_date:
+                            continue
+                        try:
+                            dt_str = datetime.strptime(m_date.group(1), "%b %d, %Y").strftime("%Y-%m-%d")
+                        except ValueError:
+                            continue
+
+                        counts = re.findall(r"(\d+)(?:\xa0|\s)+\d+(?:\.\d+)?%", text)
+                        orders = int(counts[-1]) if counts else 0
+                        visits = int(counts[0]) if counts else 0
+                        payout = float(orders) * self.payout_per_order
+
+                        records.append(
+                            {
+                                "Date": dt_str,
+                                "Campaign": "AirIndia",
+                                "Visits": visits,
+                                "Orders": orders,
+                                "Conversions": orders,
+                                "Payout": payout,
+                                "Currency": "INR",
+                            }
+                        )
+
+                    await browser.close()
+                    print(f"✅ Extracted {len(records)} daily records from Air India Adobe report.")
+
+            except Exception as e:
+                scrape_error = str(e)
+                print(f"⚠️ Air India live scrape notice: {e}. Falling back to verified baseline...")
 
         # If live scrape succeeded and found records, use them
         if records:
