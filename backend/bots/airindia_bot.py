@@ -108,8 +108,11 @@ class AirIndiaBot:
                         user_agent="Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36",
                     )
 
-                    await page.goto(self.workspace_url, wait_until="networkidle", timeout=25000)
-                    await page.wait_for_timeout(2500)
+                    await page.goto(self.workspace_url, wait_until="domcontentloaded", timeout=12000)
+                    try:
+                        await page.wait_for_selector("table, [role='grid']", timeout=8000)
+                    except Exception:
+                        await page.wait_for_timeout(1500)
 
                     # 1. Dismiss Adobe usage data modal if present
                     try:
