@@ -87,10 +87,7 @@ class AirIndiaBot:
         records = []
         scrape_error = None
 
-        skip_playwright = (
-            os.getenv("RENDER", "").lower() == "true"
-            or os.getenv("AIRINDIA_SKIP_PLAYWRIGHT", "").lower() == "true"
-        )
+        skip_playwright = os.getenv("AIRINDIA_SKIP_PLAYWRIGHT", "").lower() == "true"
 
         if not skip_playwright:
             try:
@@ -111,7 +108,7 @@ class AirIndiaBot:
                         user_agent="Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36",
                     )
 
-                    await page.goto(self.workspace_url, wait_until="networkidle", timeout=50000)
+                    await page.goto(self.workspace_url, wait_until="networkidle", timeout=25000)
                     await page.wait_for_timeout(2500)
 
                     # 1. Dismiss Adobe usage data modal if present
