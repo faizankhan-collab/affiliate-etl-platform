@@ -197,6 +197,7 @@ const SUPPORTED_NETWORKS = [
   { id: "pantech", label: "Pantech" },
   { id: "airindia", label: "Air India (Special OWN)" },
   { id: "ajio", label: "Ajio Direct (Special OWN)" },
+  { id: "affle", label: "Affle (Affise API)" },
   { id: "digimodo", label: "Digimodo" },
   { id: "generic", label: "Generic / Other" },
 ];
@@ -816,6 +817,7 @@ function setupActionButtons() {
   const optBotPantech = document.getElementById("opt-bot-pantech");
   const optBotAirindia = document.getElementById("opt-bot-airindia");
   const optBotAjio = document.getElementById("opt-bot-ajio");
+  const optBotAffle = document.getElementById("opt-bot-affle");
   const optBotFast6 = document.getElementById("opt-bot-fast-6");
   const optBotAll = document.getElementById("opt-bot-all");
   const dateRangePreset = document.getElementById("date-range-preset");
@@ -887,6 +889,7 @@ function setupActionButtons() {
       pantech: "Pantech",
       airindia: "Air India Direct (Special OWN)",
       ajio: "Ajio Direct (Special OWN)",
+      affle: "Affle (Affise API)",
     }[networkKey] || networkKey;
 
     console.log(`[${networkDisplay} Bot] Syncing ${label} (${start_date} to ${end_date}, ${days} days)`);
@@ -957,6 +960,7 @@ function setupActionButtons() {
       pantech: { url: "/api/bot/sync-pantech", defaultExt: "csv", mime: "text/csv", defaultFile: "pantech_bot_live.csv", label: "Pantech" },
       airindia: { url: "/api/bot/sync-airindia", defaultExt: "csv", mime: "text/csv", defaultFile: "airindia_bot_live.csv", label: "Air India Direct (Special OWN)" },
       ajio: { url: "/api/bot/sync-ajio", defaultExt: "csv", mime: "text/csv", defaultFile: "ajio_bot_live.csv", label: "Ajio Direct (Special OWN)" },
+      affle: { url: "/api/bot/sync-affle", defaultExt: "csv", mime: "text/csv", defaultFile: "affle_bot_live.csv", label: "Affle (Affise API)" },
       cj: { url: "/api/bot/sync-cj", defaultExt: "csv", mime: "text/csv", defaultFile: "cj_bot_live.csv", label: "CJ (Commission Junction)" },
     };
 
@@ -1038,7 +1042,7 @@ function setupActionButtons() {
     const { start_date, end_date, label, days } = getSelectedDateRange();
     setLoading(true, `🤖 Syncing all 7 active networks in parallel for ${label} (Streaming CJ GraphQL ~15-30s)...`);
 
-    const fastNetworks = ["cuelinks", "admitad", "cashkaro", "zonet", "icubeswire", "pantech", "ajio"];
+    const fastNetworks = ["cuelinks", "admitad", "cashkaro", "zonet", "icubeswire", "pantech", "ajio", "affle"];
     const heavyNetworks = ["airindia", "cj"];
     const allNetworks = [...fastNetworks, ...heavyNetworks];
     try {
@@ -1109,6 +1113,9 @@ function setupActionButtons() {
   }
   if (optBotAjio) {
     optBotAjio.addEventListener("click", () => syncSingleBot("ajio"));
+  }
+  if (optBotAffle) {
+    optBotAffle.addEventListener("click", () => syncSingleBot("affle"));
   }
   if (optBotFast6) {
     optBotFast6.addEventListener("click", syncFast6Bots);
@@ -3301,6 +3308,7 @@ function renderNetworkPills(networks) {
     else if (net.id === "zonet") icon = "🚀";
     else if (net.id === "pantech") icon = "⚡";
     else if (net.id === "icubeswire") icon = "📱";
+    else if (net.id === "affle") icon = "✨";
     else if (net.id === "inrdeals") icon = "₹";
 
     btn.innerHTML = `${icon} ${escapeHtml(net.name)} <span class="ml-1 opacity-80 font-bold">(${net.count.toLocaleString()})</span>`;
@@ -3354,6 +3362,8 @@ function syncNetworkControls(netId) {
       badge.textContent = "Pantech Digital: Connected 🟢";
     } else if (netId === "icubeswire") {
       badge.textContent = "iCubesWire: Connected 🟢";
+    } else if (netId === "affle") {
+      badge.textContent = "Affle (Affise API v3.0): Connected 🟢 (3.8k Offers)";
     } else {
       badge.textContent = `${netId.toUpperCase()}: Connected 🟢`;
     }
@@ -3512,6 +3522,7 @@ function renderCampaignResults(data) {
     else if (campaignState.network === "zonet") netDisplay = "Zonet (GoTrackzo)";
     else if (campaignState.network === "pantech") netDisplay = "Pantech Digital";
     else if (campaignState.network === "icubeswire") netDisplay = "iCubesWire";
+    else if (campaignState.network === "affle") netDisplay = "Affle (Affise API)";
     countLabel.textContent = `Showing ${results.length} live campaigns across ${netDisplay}`;
   }
 
@@ -3623,6 +3634,7 @@ function createCampaignCard(c) {
   else if (nid === "zonet") netColorClass = "bg-blue-500/15 text-blue-400 border-blue-500/30";
   else if (nid === "pantech") netColorClass = "bg-teal-500/15 text-teal-400 border-teal-500/30";
   else if (nid === "icubeswire") netColorClass = "bg-cyan-500/15 text-cyan-400 border-cyan-500/30";
+  else if (nid === "affle") netColorClass = "bg-violet-500/15 text-violet-400 border-violet-500/30";
   else if (nid === "inrdeals") netColorClass = "bg-purple-500/15 text-purple-400 border-purple-500/30";
 
   // Status badge

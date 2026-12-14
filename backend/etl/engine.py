@@ -887,6 +887,7 @@ class ETLEngine:
                     "admitad",
                     "airindia",
                     "ajio",
+                    "affle",
                     "special (own)",
                 ]
 

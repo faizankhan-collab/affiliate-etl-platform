@@ -281,6 +281,7 @@ async def get_latest_master_data(
             ("pantech", "pantech_bot_live.csv"),
             ("airindia", "airindia_bot_live.csv"),
             ("ajio", "ajio_bot_live.csv"),
+            ("affle", "affle_bot_live.csv"),
         ]
         affiliate_payload = []
         for net, default_filename in networks:
@@ -1024,6 +1025,39 @@ async def bot_sync_ajio(req: Optional[BotSyncRequest] = None):
         raise HTTPException(status_code=500, detail=f"Ajio bot error: {str(e)}")
 
 
+@app.post("/api/bot/sync-affle")
+async def bot_sync_affle(req: Optional[BotSyncRequest] = None):
+    """Trigger automated bot to fetch Affle (Affise API v3.0) performance data and return payload."""
+    try:
+        from .bots.affle_bot import AffleBot
+        s_date = req.start_date if req and req.start_date else "2026-11-01"
+        e_date = req.end_date if req and req.end_date else "2026-11-30"
+
+        print(f"📥 [BOT SYNC] Received Affle sync request for: {s_date} to {e_date}")
+
+        bot = AffleBot()
+        file_bytes, filename, df = await bot.fetch_campaign_report(s_date, e_date)
+
+        csv_dest = os.path.join(SAMPLE_DIR, "affle_bot_live.csv")
+        with open(csv_dest, "wb") as f:
+            f.write(file_bytes)
+        dl_dest = os.path.join(DOWNLOADS_DIR, filename)
+        with open(dl_dest, "wb") as f:
+            f.write(file_bytes)
+
+        return {
+            "success": True,
+            "filename": filename,
+            "network": "affle",
+            "rows_count": len(df),
+            "columns": list(df.columns),
+            "message": f"Successfully auto-fetched Affle (Affise API) report for {s_date} to {e_date} ({len(df)} campaigns, Rs {df['Payout'].sum():.2f} payout)",
+            "data": df.fillna("").to_dict(orient="records"),
+        }
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Affle bot error: {str(e)}")
+
+
 @app.get("/api/aliases", response_model=AliasResponse)
 async def get_aliases():
     return {
@@ -1330,6 +1364,7 @@ async def auto_sync_network_day(target_date: str) -> Dict[str, Any]:
     from .bots.pantech_bot import PantechBot
     from .bots.airindia_bot import AirIndiaBot
     from .bots.ajio_bot import AjioBot
+    from .bots.affle_bot import AffleBot
 
     async def _safe_run(coro, name):
         try:
@@ -1348,6 +1383,7 @@ async def auto_sync_network_day(target_date: str) -> Dict[str, Any]:
         _safe_run(PantechBot().fetch_campaign_report(target_date, target_date), "pantech"),
         _safe_run(AirIndiaBot().fetch_campaign_report(target_date, target_date), "airindia"),
         _safe_run(AjioBot().fetch_campaign_report(target_date, target_date), "ajio"),
+        _safe_run(AffleBot().fetch_campaign_report(target_date, target_date), "affle"),
     ]
     await asyncio.gather(*tasks)
     return buyhatke_clicks.harvest_live_day(target_date)
@@ -1374,7 +1410,7 @@ async def auto_ingest_all_live_data(lag_days: int = 6) -> Dict[str, Any]:
     downloads_path = Path(DOWNLOADS_DIR)
     for d in recent_dates:
         has_files = False
-        for net in ["zonet", "cuelinks", "admitad", "cj", "icubeswire", "cashkaro", "pantech", "airindia", "ajio"]:
+        for net in ["zonet", "cuelinks", "admitad", "cj", "icubeswire", "cashkaro", "pantech", "airindia", "ajio", "affle"]:
             exact = list(downloads_path.glob(f"{net}*{d}_to_{d}*")) + list(downloads_path.glob(f"{net}*{d}_{d}*"))
             if exact:
                 has_files = True

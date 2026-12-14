@@ -25,6 +25,7 @@ from .special_own_finder import SpecialOwnCampaignService
 from .zonet_finder import ZonetCampaignService
 from .pantech_finder import PantechCampaignService
 from .icubeswire_finder import IcubeswireCampaignService
+from .affle_finder import AffleCampaignService
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 load_dotenv(BASE_DIR / ".env")
@@ -89,6 +90,9 @@ class CampaignFinderService:
 
         # iCubesWire Service
         self.icubeswire = IcubeswireCampaignService()
+
+        # Affle (Affise API v3.0) Service
+        self.affle = AffleCampaignService()
 
     def _generate_search_terms(self, query: str) -> List[str]:
         """
@@ -616,8 +620,20 @@ class CampaignFinderService:
                 total_count = len(combined)
                 meta = {"total": total_count, "page": 1, "per_page": total_count}
 
+            elif net_clean in ("affle", "affise"):
+                raw = self.affle.search_campaigns(
+                    query=q_clean,
+                    status=status,
+                    category=category,
+                    country=country_clean,
+                    page=page,
+                )
+                combined = [self._standardize_item(x, "affle") for x in raw]
+                total_count = len(combined)
+                meta = {"total": total_count, "page": page, "per_page": 40}
+
             else:  # 'all' networks
-                with ThreadPoolExecutor(max_workers=8) as executor:
+                with ThreadPoolExecutor(max_workers=9) as executor:
                     cuelinks_fut = executor.submit(
                         self._search_cuelinks,
                         q_clean,
@@ -677,6 +693,14 @@ class CampaignFinderService:
                         category,
                         country_clean,
                     )
+                    affle_fut = executor.submit(
+                        self.affle.search_campaigns,
+                        q_clean,
+                        status,
+                        category,
+                        country_clean,
+                        page,
+                    )
 
                     c_res = cuelinks_fut.result()
                     cuelinks_items = [self._standardize_item(x, "cuelinks") for x in c_res.get("results", [])] if c_res.get("success") else []
@@ -704,11 +728,15 @@ class CampaignFinderService:
                     icubes_items = [self._standardize_item(x, "icubeswire") for x in icubes_fut.result()]
                     total_count += len(icubes_items)
 
+                    affle_items = [self._standardize_item(x, "affle") for x in affle_fut.result()]
+                    total_count += len(affle_items)
+
                 combined = (
                     own_items
                     + zonet_items
                     + pantech_items
                     + icubes_items
+                    + affle_items
                     + admitad_items
                     + cashkaro_items
                     + cj_items
@@ -851,6 +879,7 @@ class CampaignFinderService:
         zonet_count = len(self.zonet._cached_campaigns)
         pantech_count = len(self.pantech._cached_campaigns)
         icubes_count = len(self.icubeswire._cached_campaigns)
+        affle_count = self.affle._total_count
 
         total_count = (
             cuelinks_count
@@ -861,13 +890,14 @@ class CampaignFinderService:
             + zonet_count
             + pantech_count
             + icubes_count
+            + affle_count
         )
 
         return [
             {
                 "id": "all",
                 "name": "All Networks",
-                "badge": "8 Live Networks Unified",
+                "badge": "9 Live Networks Unified",
                 "color": "indigo",
                 "icon": "ph-globe",
                 "count": total_count,
@@ -943,6 +973,15 @@ class CampaignFinderService:
                 "color": "cyan",
                 "icon": "ph-radio-button",
                 "count": icubes_count,
+                "status": "connected",
+            },
+            {
+                "id": "affle",
+                "name": "Affle",
+                "badge": "Affise API v3.0",
+                "color": "violet",
+                "icon": "ph-sparkle",
+                "count": affle_count,
                 "status": "connected",
             },
         ]
