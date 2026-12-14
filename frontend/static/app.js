@@ -965,6 +965,7 @@ function setupActionButtons() {
       ajio: { url: "/api/bot/sync-ajio", defaultExt: "csv", mime: "text/csv", defaultFile: "ajio_bot_live.csv", label: "Ajio Direct (Special OWN)" },
       affle: { url: "/api/bot/sync-affle", defaultExt: "csv", mime: "text/csv", defaultFile: "affle_bot_live.csv", label: "Affle (Affise API)" },
       analytics_cloud: { url: "/api/bot/sync-analytics-cloud", defaultExt: "csv", mime: "text/csv", defaultFile: "analytics_cloud_bot_live.csv", label: "Analytics Cloud (Trackier API)" },
+      inrdeals: { url: "/api/bot/sync-inrdeals", defaultExt: "csv", mime: "text/csv", defaultFile: "inrdeals_bot_live.csv", label: "INRDeals" },
       cj: { url: "/api/bot/sync-cj", defaultExt: "csv", mime: "text/csv", defaultFile: "cj_bot_live.csv", label: "CJ (Commission Junction)" },
     };
 
@@ -1046,7 +1047,7 @@ function setupActionButtons() {
     const { start_date, end_date, label, days } = getSelectedDateRange();
     setLoading(true, `🤖 Syncing all 7 active networks in parallel for ${label} (Streaming CJ GraphQL ~15-30s)...`);
 
-    const fastNetworks = ["cuelinks", "admitad", "cashkaro", "zonet", "icubeswire", "pantech", "ajio", "affle", "analytics_cloud"];
+    const fastNetworks = ["cuelinks", "admitad", "cashkaro", "zonet", "icubeswire", "pantech", "ajio", "affle", "analytics_cloud", "inrdeals"];
     const heavyNetworks = ["airindia", "cj"];
     const allNetworks = [...fastNetworks, ...heavyNetworks];
     try {
@@ -1123,6 +1124,9 @@ function setupActionButtons() {
   }
   if (optBotAnalyticsCloud) {
     optBotAnalyticsCloud.addEventListener("click", () => syncSingleBot("analytics_cloud"));
+  }
+  if (optBotInrdeals) {
+    optBotInrdeals.addEventListener("click", () => syncSingleBot("inrdeals"));
   }
   if (optBotFast6) {
     optBotFast6.addEventListener("click", syncFast6Bots);

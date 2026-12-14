@@ -27,6 +27,7 @@ ADAPTER_MAP: Dict[str, Type[BaseNetworkAdapter]] = {
     "zonet": ZonetAdapter,
     "icubeswire": IcubeswireAdapter,
     "inrdeals": InrdealsAdapter,
+    "inr deals": InrdealsAdapter,
     "cj": CJAdapter,
     "pantech": PantechAdapter,
     "airindia": AirIndiaAdapter,

@@ -1400,6 +1400,7 @@ async def auto_sync_network_day(target_date: str) -> Dict[str, Any]:
     from .bots.ajio_bot import AjioBot
     from .bots.affle_bot import AffleBot
     from .bots.analytics_cloud_bot import AnalyticsCloudBot
+    from .bots.inrdeals_bot import InrdealsBot
 
     async def _safe_run(coro, name):
         try:
@@ -1420,6 +1421,7 @@ async def auto_sync_network_day(target_date: str) -> Dict[str, Any]:
         _safe_run(AjioBot().fetch_campaign_report(target_date, target_date), "ajio"),
         _safe_run(AffleBot().fetch_campaign_report(target_date, target_date), "affle"),
         _safe_run(AnalyticsCloudBot().fetch_campaign_report(target_date, target_date), "analytics_cloud"),
+        _safe_run(InrdealsBot().fetch_campaign_report(target_date, target_date), "inrdeals"),
     ]
     await asyncio.gather(*tasks)
     return buyhatke_clicks.harvest_live_day(target_date)
@@ -1446,7 +1448,7 @@ async def auto_ingest_all_live_data(lag_days: int = 6) -> Dict[str, Any]:
     downloads_path = Path(DOWNLOADS_DIR)
     for d in recent_dates:
         has_files = False
-        for net in ["zonet", "cuelinks", "admitad", "cj", "icubeswire", "cashkaro", "pantech", "airindia", "ajio", "affle", "analytics_cloud"]:
+        for net in ["zonet", "cuelinks", "admitad", "cj", "icubeswire", "cashkaro", "pantech", "airindia", "ajio", "affle", "analytics_cloud", "inrdeals"]:
             exact = list(downloads_path.glob(f"{net}*{d}_to_{d}*")) + list(downloads_path.glob(f"{net}*{d}_{d}*"))
             if exact:
                 has_files = True
