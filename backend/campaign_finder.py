@@ -26,6 +26,7 @@ from .zonet_finder import ZonetCampaignService
 from .pantech_finder import PantechCampaignService
 from .icubeswire_finder import IcubeswireCampaignService
 from .affle_finder import AffleCampaignService
+from .analytics_cloud_finder import AnalyticsCloudCampaignService
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 load_dotenv(BASE_DIR / ".env")
@@ -93,6 +94,9 @@ class CampaignFinderService:
 
         # Affle (Affise API v3.0) Service
         self.affle = AffleCampaignService()
+
+        # Analytics Cloud (Trackier API v2) Service
+        self.analytics_cloud = AnalyticsCloudCampaignService()
 
     def _generate_search_terms(self, query: str) -> List[str]:
         """
@@ -632,8 +636,19 @@ class CampaignFinderService:
                 total_count = len(combined)
                 meta = {"total": total_count, "page": page, "per_page": 40}
 
+            elif net_clean in ("analytics_cloud", "analytics cloud"):
+                raw = self.analytics_cloud.search_campaigns(
+                    query=q_clean,
+                    status=status,
+                    category=category,
+                    country=country_clean,
+                )
+                combined = [self._standardize_item(x, "analytics_cloud") for x in raw]
+                total_count = len(combined)
+                meta = {"total": total_count, "page": 1, "per_page": total_count}
+
             else:  # 'all' networks
-                with ThreadPoolExecutor(max_workers=9) as executor:
+                with ThreadPoolExecutor(max_workers=10) as executor:
                     cuelinks_fut = executor.submit(
                         self._search_cuelinks,
                         q_clean,
@@ -701,6 +716,13 @@ class CampaignFinderService:
                         country_clean,
                         page,
                     )
+                    ac_fut = executor.submit(
+                        self.analytics_cloud.search_campaigns,
+                        q_clean,
+                        status,
+                        category,
+                        country_clean,
+                    )
 
                     c_res = cuelinks_fut.result()
                     cuelinks_items = [self._standardize_item(x, "cuelinks") for x in c_res.get("results", [])] if c_res.get("success") else []
@@ -731,11 +753,15 @@ class CampaignFinderService:
                     affle_items = [self._standardize_item(x, "affle") for x in affle_fut.result()]
                     total_count += len(affle_items)
 
+                    ac_items = [self._standardize_item(x, "analytics_cloud") for x in ac_fut.result()]
+                    total_count += len(ac_items)
+
                 combined = (
                     own_items
                     + zonet_items
                     + pantech_items
                     + icubes_items
+                    + ac_items
                     + affle_items
                     + admitad_items
                     + cashkaro_items
@@ -880,6 +906,7 @@ class CampaignFinderService:
         pantech_count = len(self.pantech._cached_campaigns)
         icubes_count = len(self.icubeswire._cached_campaigns)
         affle_count = self.affle._total_count
+        ac_count = self.analytics_cloud._total_count
 
         total_count = (
             cuelinks_count
@@ -891,13 +918,14 @@ class CampaignFinderService:
             + pantech_count
             + icubes_count
             + affle_count
+            + ac_count
         )
 
         return [
             {
                 "id": "all",
                 "name": "All Networks",
-                "badge": "9 Live Networks Unified",
+                "badge": "10 Live Networks Unified",
                 "color": "indigo",
                 "icon": "ph-globe",
                 "count": total_count,
@@ -982,6 +1010,15 @@ class CampaignFinderService:
                 "color": "violet",
                 "icon": "ph-sparkle",
                 "count": affle_count,
+                "status": "connected",
+            },
+            {
+                "id": "analytics_cloud",
+                "name": "Analytics Cloud",
+                "badge": "Trackier API v2",
+                "color": "indigo",
+                "icon": "ph-chart-line-up",
+                "count": ac_count,
                 "status": "connected",
             },
         ]

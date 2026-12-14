@@ -888,6 +888,8 @@ class ETLEngine:
                     "airindia",
                     "ajio",
                     "affle",
+                    "analytics cloud",
+                    "analytics_cloud",
                     "special (own)",
                 ]
 

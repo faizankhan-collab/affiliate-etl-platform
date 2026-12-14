@@ -16,6 +16,7 @@ from .pantech import PantechAdapter
 from .airindia import AirIndiaAdapter
 from .ajio import AjioAdapter
 from .affle import AffleAdapter
+from .analytics_cloud import AnalyticsCloudAdapter
 from .generic import GenericAdapter
 from ..normalizer import BrandNormalizer
 
@@ -31,6 +32,8 @@ ADAPTER_MAP: Dict[str, Type[BaseNetworkAdapter]] = {
     "airindia": AirIndiaAdapter,
     "ajio": AjioAdapter,
     "affle": AffleAdapter,
+    "analytics_cloud": AnalyticsCloudAdapter,
+    "analytics cloud": AnalyticsCloudAdapter,
     "special (own)": AirIndiaAdapter,
 }
 
@@ -68,6 +71,8 @@ def detect_network_from_filename_or_df(
         return "ajio"
     if "affle" in fn_lower:
         return "affle"
+    if "analytics_cloud" in fn_lower or "analytics cloud" in fn_lower:
+        return "analytics cloud"
 
     # 2. DataFrame column signatures
     if df is not None:
