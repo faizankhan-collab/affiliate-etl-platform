@@ -46,6 +46,8 @@ class InrdealsBot:
         def _do_fetch() -> List[Dict[str, Any]]:
             headers = {
                 "Content-Type": "application/json",
+                "Accept": "application/json",
+                "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36",
                 "x-auth-token": self.api_key,
             }
             payload = {
@@ -59,6 +61,10 @@ class InrdealsBot:
                 timeout=15,
             )
             if resp.status_code != 200:
+                if resp.status_code == 403 and ("just a moment" in resp.text.lower() or "<!doctype" in resp.text.lower()):
+                    raise RuntimeError(
+                        "INRDeals (Cloudflare) blocked Render's server IP (HTTP 403). Run INRDeals sync locally or upload the CSV export from publisher.inrdeals.com."
+                    )
                 raise RuntimeError(
                     f"INRDeals API query failed (HTTP {resp.status_code}): {resp.text[:150]}"
                 )
