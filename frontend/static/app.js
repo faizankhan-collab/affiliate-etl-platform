@@ -3385,6 +3385,7 @@ const campaignClientCache = new Map();
 
 function setupCampaignFinderListeners() {
   const searchInput = document.getElementById("campaign-search-input");
+  const btnSearch = document.getElementById("btn-campaign-search");
   const btnClear = document.getElementById("btn-clear-campaign-search");
   const btnViewAll = document.getElementById("btn-view-all-campaigns");
   const selectNetwork = document.getElementById("select-campaign-network");
@@ -3395,18 +3396,28 @@ function setupCampaignFinderListeners() {
   const btnReset = document.getElementById("btn-reset-campaign-filters");
   const btnEmptyReset = document.getElementById("btn-empty-reset");
 
+  const triggerExplicitSearch = () => {
+    clearTimeout(campaignDebounceTimer);
+    if (searchInput) {
+      campaignState.query = searchInput.value.trim();
+    }
+    fetchAndRenderCampaigns({ scrollToResults: true });
+  };
+
+  if (btnSearch) {
+    btnSearch.addEventListener("click", triggerExplicitSearch);
+  }
+
   if (searchInput) {
-    // Instant search on Enter key
+    // Instant search + smooth scroll on Enter key
     searchInput.addEventListener("keydown", (e) => {
       if (e.key === "Enter") {
         e.preventDefault();
-        clearTimeout(campaignDebounceTimer);
-        campaignState.query = e.target.value.trim();
-        fetchAndRenderCampaigns();
+        triggerExplicitSearch();
       }
     });
 
-    // Real-time active typing search (200ms debounce)
+    // Keep state & clear button synced while typing; search fires when user clicks Search or presses Enter
     searchInput.addEventListener("input", (e) => {
       campaignState.query = e.target.value.trim();
       if (btnClear) {
@@ -3416,10 +3427,6 @@ function setupCampaignFinderListeners() {
           btnClear.classList.add("hidden");
         }
       }
-      clearTimeout(campaignDebounceTimer);
-      campaignDebounceTimer = setTimeout(() => {
-        fetchAndRenderCampaigns();
-      }, 200);
     });
   }
 
@@ -3437,7 +3444,7 @@ function setupCampaignFinderListeners() {
       if (searchInput) searchInput.value = "";
       campaignState.query = "";
       if (btnClear) btnClear.classList.add("hidden");
-      fetchAndRenderCampaigns();
+      fetchAndRenderCampaigns({ scrollToResults: true });
     });
   }
 
@@ -3462,7 +3469,7 @@ function setupCampaignFinderListeners() {
       if (searchInput) searchInput.value = b;
       campaignState.query = b;
       if (btnClear) btnClear.classList.remove("hidden");
-      fetchAndRenderCampaigns();
+      fetchAndRenderCampaigns({ scrollToResults: true });
     });
   });
 
@@ -3566,7 +3573,29 @@ function renderCampaignResults(data) {
   });
 }
 
-async function fetchAndRenderCampaigns() {
+function setCampaignSearchButtonLoading(isLoading) {
+  const btnSearch = document.getElementById("btn-campaign-search");
+  if (!btnSearch) return;
+  if (isLoading) {
+    btnSearch.disabled = true;
+    btnSearch.classList.add("opacity-90", "cursor-wait");
+    btnSearch.innerHTML = `<span class="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin"></span><span>Searching...</span>`;
+  } else {
+    btnSearch.disabled = false;
+    btnSearch.classList.remove("opacity-90", "cursor-wait");
+    btnSearch.innerHTML = `<i class="ph-bold ph-magnifying-glass text-base"></i><span>Search</span>`;
+  }
+}
+
+function scrollToCampaignResults() {
+  const anchor = document.getElementById("campaign-results-anchor") || document.getElementById("campaign-cards-grid");
+  if (anchor) {
+    anchor.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+}
+
+async function fetchAndRenderCampaigns(options = {}) {
+  const { scrollToResults = false } = options;
   const cardsGrid = document.getElementById("campaign-cards-grid");
   if (!cardsGrid) return;
 
@@ -3575,10 +3604,11 @@ async function fetchAndRenderCampaigns() {
   // Instant render from client cache if available (0ms response)
   if (campaignClientCache.has(cacheKey)) {
     renderCampaignResults(campaignClientCache.get(cacheKey));
+    if (scrollToResults) scrollToCampaignResults();
     return;
   }
 
-  let netSearchLabel = "All 8 Networks (30,349+ Campaigns)";
+  let netSearchLabel = "All 10 Networks";
   if (campaignState.network === "special_own") netSearchLabel = "Special (OWN) Direct Contract";
   else if (campaignState.network === "cuelinks") netSearchLabel = "Cuelinks API";
   else if (campaignState.network === "admitad") netSearchLabel = "Admitad Official OAuth 2.0 API";
@@ -3587,11 +3617,15 @@ async function fetchAndRenderCampaigns() {
   else if (campaignState.network === "zonet") netSearchLabel = "Zonet (GoTrackzo)";
   else if (campaignState.network === "pantech") netSearchLabel = "Pantech Digital";
   else if (campaignState.network === "icubeswire") netSearchLabel = "iCubesWire";
+  else if (campaignState.network === "affle") netSearchLabel = "Affle (Affise API v3.0)";
+  else if (campaignState.network === "analytics_cloud") netSearchLabel = "Analytics Cloud (Trackier API)";
 
+  setCampaignSearchButtonLoading(true);
   cardsGrid.innerHTML = `
-    <div class="col-span-full py-12 text-center text-slate-400">
-      <i class="ph ph-spinner animate-spin text-2xl text-sky-500"></i>
-      <p class="text-xs mt-2">Searching live ${escapeHtml(netSearchLabel)} campaigns...</p>
+    <div class="col-span-full py-14 flex flex-col items-center justify-center text-center">
+      <div class="w-11 h-11 rounded-full border-4 border-emerald-500/20 border-t-emerald-500 animate-spin"></div>
+      <p class="text-sm font-semibold text-slate-700 dark:text-slate-200 mt-4">Searching ${escapeHtml(netSearchLabel)}${campaignState.query ? ` for "${escapeHtml(campaignState.query)}"` : ""}...</p>
+      <p class="text-xs text-slate-400 mt-1">Fetching live payouts & cross-network offers</p>
     </div>
   `;
 
@@ -3610,6 +3644,7 @@ async function fetchAndRenderCampaigns() {
     const data = await res.json();
     campaignClientCache.set(cacheKey, data);
     renderCampaignResults(data);
+    if (scrollToResults) scrollToCampaignResults();
 
   } catch (err) {
     console.error("Error searching campaigns:", err);
@@ -3621,6 +3656,8 @@ async function fetchAndRenderCampaigns() {
         </div>
       `;
     }
+  } finally {
+    setCampaignSearchButtonLoading(false);
   }
 }
 

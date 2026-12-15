@@ -1807,16 +1807,16 @@
           </p>
         </div>
 
-        <!-- Integrated Search Bar, Network Dropdown & Country Dropdown -->
-        <div class="max-w-3xl mx-auto space-y-4">
-          <div class="flex flex-col sm:flex-row items-stretch border-2 border-sky-500 rounded-2xl overflow-hidden shadow-lg bg-white dark:bg-[#060a14]">
+        <!-- Integrated Search Bar, Network Dropdown, Country Dropdown & Green Search Button -->
+        <div class="max-w-4xl mx-auto space-y-4">
+          <div class="flex flex-col sm:flex-row items-stretch border-2 border-emerald-500/80 focus-within:border-emerald-400 rounded-2xl overflow-hidden shadow-lg shadow-emerald-500/10 bg-white dark:bg-[#060a14] transition">
             <!-- Search Text Input -->
             <div class="relative flex-1 flex items-center">
               <i class="ph-bold ph-magnifying-glass text-slate-400 dark:text-slate-500 text-lg ml-4 pointer-events-none"></i>
               <input
                 id="campaign-search-input"
                 type="text"
-                placeholder="Search across all 8 networks (e.g. Ajio, Air India, Flipkart, Amazon, Myntra)..."
+                placeholder="Search across all 10 networks (e.g. Ajio, Air India, Flipkart, Amazon, Myntra)..."
                 class="w-full px-3.5 py-3.5 text-sm sm:text-base text-slate-900 dark:text-white placeholder-slate-400 bg-transparent focus:outline-none"
               />
               <button
@@ -1833,7 +1833,7 @@
             <div class="hidden sm:block w-px bg-slate-200 dark:bg-slate-700"></div>
 
             <!-- Network Dropdown -->
-            <div class="sm:w-56 bg-slate-50 dark:bg-[#091122] flex items-center border-t sm:border-t-0 border-slate-200 dark:border-slate-700">
+            <div class="sm:w-52 bg-slate-50 dark:bg-[#091122] flex items-center border-t sm:border-t-0 border-slate-200 dark:border-slate-700">
               <select
                 id="select-campaign-network"
                 class="w-full px-3 py-3 text-xs sm:text-sm font-bold text-slate-800 dark:text-slate-100 bg-transparent focus:outline-none cursor-pointer"
@@ -1843,9 +1843,9 @@
                 <option value="cuelinks">🔗 Cuelinks (26.5k)</option>
                 <option value="affle">✨ Affle (3.8k)</option>
                 <option value="analytics_cloud">📈 Analytics Cloud (154)</option>
-                <option value="admitad">🛡️ Admitad (779)</option>
+                <option value="admitad">🛡️ Admitad (770)</option>
                 <option value="cj">🌟 CJ Affiliate (2.8k)</option>
-                <option value="cashkaro">⚡ CashKaro (235)</option>
+                <option value="cashkaro">⚡ CashKaro (222)</option>
                 <option value="zonet">🚀 Zonet (GoTrackzo)</option>
                 <option value="pantech">⚡ Pantech Digital</option>
                 <option value="icubeswire">📱 iCubesWire</option>
@@ -1856,7 +1856,7 @@
             <div class="hidden sm:block w-px bg-slate-200 dark:bg-slate-700"></div>
 
             <!-- Country Dropdown -->
-            <div class="sm:w-44 bg-slate-50 dark:bg-[#091122] flex items-center border-t sm:border-t-0 border-slate-200 dark:border-slate-700">
+            <div class="sm:w-40 bg-slate-50 dark:bg-[#091122] flex items-center border-t sm:border-t-0 border-slate-200 dark:border-slate-700">
               <select
                 id="select-campaign-country"
                 class="w-full px-3 py-3 text-xs sm:text-sm font-medium text-slate-700 dark:text-slate-200 bg-transparent focus:outline-none cursor-pointer"
@@ -1872,6 +1872,16 @@
                 <option value="au">🇦🇺 Australia</option>
               </select>
             </div>
+
+            <!-- Green Tile Search Button -->
+            <button
+              id="btn-campaign-search"
+              type="button"
+              class="sm:w-36 px-5 py-3.5 bg-emerald-600 hover:bg-emerald-500 active:scale-[0.98] text-white font-extrabold text-sm tracking-wide flex items-center justify-center space-x-2 transition cursor-pointer shrink-0 border-t sm:border-t-0 sm:border-l border-emerald-500/40"
+            >
+              <i class="ph-bold ph-magnifying-glass text-base"></i>
+              <span>Search</span>
+            </button>
           </div>
 
           <!-- Big Green "VIEW ALL CAMPAIGNS" Button -->
@@ -1967,8 +1977,8 @@
       </div>
 
       <!-- Results Stats Header -->
-      <div class="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
-        <span id="campaign-results-count">Showing 51 campaigns across 8 networks</span>
+      <div id="campaign-results-anchor" class="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 scroll-mt-20">
+        <span id="campaign-results-count">Showing live campaigns across 10 networks</span>
         <button id="btn-reset-campaign-filters" type="button" class="text-indigo-600 dark:text-indigo-400 hover:underline font-medium cursor-pointer">
           Reset all filters
         </button>
