@@ -199,6 +199,7 @@ const SUPPORTED_NETWORKS = [
   { id: "ajio", label: "Ajio Direct (Special OWN)" },
   { id: "affle", label: "Affle (Affise API)" },
   { id: "analytics cloud", label: "Analytics Cloud (Trackier API)" },
+  { id: "thryvd", label: "Thryvd" },
   { id: "digimodo", label: "Digimodo" },
   { id: "generic", label: "Generic / Other" },
 ];

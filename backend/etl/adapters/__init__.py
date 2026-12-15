@@ -17,6 +17,7 @@ from .airindia import AirIndiaAdapter
 from .ajio import AjioAdapter
 from .affle import AffleAdapter
 from .analytics_cloud import AnalyticsCloudAdapter
+from .thryvd import ThryvdAdapter
 from .generic import GenericAdapter
 from ..normalizer import BrandNormalizer
 
@@ -35,6 +36,7 @@ ADAPTER_MAP: Dict[str, Type[BaseNetworkAdapter]] = {
     "affle": AffleAdapter,
     "analytics_cloud": AnalyticsCloudAdapter,
     "analytics cloud": AnalyticsCloudAdapter,
+    "thryvd": ThryvdAdapter,
     "special (own)": AirIndiaAdapter,
 }
 
@@ -74,6 +76,8 @@ def detect_network_from_filename_or_df(
         return "affle"
     if "analytics_cloud" in fn_lower or "analytics cloud" in fn_lower:
         return "analytics cloud"
+    if "thryvd" in fn_lower or "lehlah" in fn_lower:
+        return "thryvd"
 
     # 2. DataFrame column signatures
     if df is not None:
@@ -150,6 +154,10 @@ def detect_network_from_filename_or_df(
             or ("orders" in cols_lower and "visits" in cols_lower and any("airindia" in c for c in cols_lower))
         ):
             return "airindia"
+
+        # Thryvd (Amazon Associates / Lehlah) signature
+        if "tracking_id" in cols_lower and "product_line" in cols_lower and "earnings" in cols_lower:
+            return "thryvd"
 
     return "generic"
 
