@@ -58,6 +58,9 @@ class AffleCampaignService:
             payout_type = "CPS" if "percent" in ptype else "CPA"
             if "percent" in ptype:
                 payout_display = f"{payout_num:.1f}% ({payout_type})"
+            elif payout_num == 0.0 and ("cps" in title.lower() or "revshare" in title.lower()):
+                payout_type = "CPS"
+                payout_display = "Dynamic / RevShare (CPS)"
             elif curr == "INR":
                 payout_display = f"₹{payout_num:,.2f} ({payout_type})"
             else:
@@ -135,7 +138,11 @@ class AffleCampaignService:
             if pag.get("total_count"):
                 self._total_count = int(pag["total_count"])
 
-            items = [self._normalize_offer(o) for o in data.get("offers", [])]
+            raw_offers = [
+                o for o in data.get("offers", [])
+                if not any(t in str(o.get("title", "")).lower() for t in ("loadtest", "test_offer", "test offer", "testing offer"))
+            ]
+            items = [self._normalize_offer(o) for o in raw_offers]
             if status and status.lower() != "all":
                 items = [x for x in items if x["status"] == status.lower()]
             if category and category.lower() != "all":

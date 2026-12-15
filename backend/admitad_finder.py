@@ -60,7 +60,11 @@ class AdmitadCampaignService:
                 with open(ADMITAD_CACHE_PATH, "r", encoding="utf-8") as f:
                     raw_items = json.load(f)
                     self._cached_campaigns = [self._normalize_campaign(item) for item in raw_items]
-                    self._last_fetch_time = time.time()
+                    # If disk cache is truncated (<=100 items) or older than TTL, force live refresh on first search
+                    if len(raw_items) > 100:
+                        self._last_fetch_time = ADMITAD_CACHE_PATH.stat().st_mtime
+                    else:
+                        self._last_fetch_time = 0.0
             except Exception as e:
                 logger.warning(f"Error loading Admitad disk cache: {e}")
 
@@ -177,23 +181,37 @@ class AdmitadCampaignService:
             return self._cached_campaigns
 
         try:
-            resp = self.session.get(
-                ADMITAD_CAMPAIGNS_URL,
-                headers={"Authorization": f"Bearer {token}", "Accept": "application/json"},
-                params={"limit": 100},
-                timeout=12,
-            )
-            if resp.status_code == 200:
-                raw_items = resp.json().get("results", [])
-                if raw_items:
-                    self._cached_campaigns = [self._normalize_campaign(item) for item in raw_items]
-                    self._last_fetch_time = now
-                    # Update disk cache
-                    try:
-                        with open(ADMITAD_CACHE_PATH, "w", encoding="utf-8") as f:
-                            json.dump(raw_items, f, indent=2)
-                    except Exception:
-                        pass
+            all_raw: List[Dict[str, Any]] = []
+            offset = 0
+            limit = 200
+            for _ in range(10):
+                resp = self.session.get(
+                    ADMITAD_CAMPAIGNS_URL,
+                    headers={"Authorization": f"Bearer {token}", "Accept": "application/json"},
+                    params={"limit": limit, "offset": offset},
+                    timeout=12,
+                )
+                if resp.status_code != 200:
+                    break
+                payload = resp.json()
+                batch = payload.get("results", [])
+                if not batch:
+                    break
+                all_raw.extend(batch)
+                total_meta = (payload.get("_meta") or {}).get("count") or 0
+                if len(batch) < limit or (total_meta and len(all_raw) >= total_meta):
+                    break
+                offset += limit
+
+            if all_raw:
+                self._cached_campaigns = [self._normalize_campaign(item) for item in all_raw]
+                self._last_fetch_time = now
+                # Update disk cache
+                try:
+                    with open(ADMITAD_CACHE_PATH, "w", encoding="utf-8") as f:
+                        json.dump(all_raw, f, indent=2)
+                except Exception:
+                    pass
         except Exception as e:
             logger.info(f"Admitad live fetch notice: {e}")
 

@@ -135,6 +135,14 @@ class AnalyticsCloudCampaignService:
         items = list(self.fetch_all())
         if status and status.lower() != "all":
             items = [x for x in items if x["status"] == status.lower()]
+        if country and country.lower() != "all":
+            c_up = country.strip().upper()
+            items = [
+                x for x in items
+                if "ALL" in str(x.get("geo", "")).upper()
+                or "GLOBAL" in str(x.get("geo", "")).upper()
+                or c_up in str(x.get("geo", "")).upper()
+            ]
         if query and query.strip():
             q = query.strip().lower()
             q_clean = q.replace(" ", "").replace("-", "")

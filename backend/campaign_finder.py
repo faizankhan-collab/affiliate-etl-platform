@@ -202,24 +202,7 @@ class CampaignFinderService:
         slug = re.sub(r"[-\s]+", "-", slug)
 
         if slug:
-            cand = f"{slug}-affiliate-program"
-            if cand in self._slug_cache:
-                if self._slug_cache[cand]:
-                    return f"https://www.cuelinks.com/campaigns/{cand}"
-            else:
-                try:
-                    head = requests.head(
-                        f"https://www.cuelinks.com/campaigns/{cand}",
-                        timeout=2,
-                        allow_redirects=False,
-                    )
-                    if head.status_code == 200:
-                        self._slug_cache[cand] = True
-                        return f"https://www.cuelinks.com/campaigns/{cand}"
-                    else:
-                        self._slug_cache[cand] = False
-                except Exception:
-                    self._slug_cache[cand] = False
+            return "https://www.cuelinks.com/campaigns"
 
         return "https://www.cuelinks.com/campaigns"
 
@@ -256,14 +239,14 @@ class CampaignFinderService:
                 search_terms = self._generate_search_terms(q_clean)
 
                 def fetch_term(term: str):
-                    p = {"q": term, "page": page}
+                    p = {"q": term, "page": page, "per_page": 50}
                     if target_country_id:
                         p["country_id"] = target_country_id
                     try:
                         resp = self.session.get(
                             CUELINKS_API_V3_URL,
                             params=p,
-                            timeout=6,
+                            timeout=8,
                         )
                         if resp.status_code == 200:
                             data = resp.json()
