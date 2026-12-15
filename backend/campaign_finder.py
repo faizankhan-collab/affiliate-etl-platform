@@ -21,10 +21,6 @@ from requests.adapters import HTTPAdapter
 from .cashkaro_finder import CashkaroCampaignService
 from .cj_finder import CJCampaignService
 from .admitad_finder import AdmitadCampaignService
-from .special_own_finder import SpecialOwnCampaignService
-from .zonet_finder import ZonetCampaignService
-from .pantech_finder import PantechCampaignService
-from .icubeswire_finder import IcubeswireCampaignService
 from .affle_finder import AffleCampaignService
 from .analytics_cloud_finder import AnalyticsCloudCampaignService
 
@@ -79,18 +75,6 @@ class CampaignFinderService:
 
         # Admitad Official API Service
         self.admitad = AdmitadCampaignService()
-
-        # Special (OWN) Direct Contract Service
-        self.special_own = SpecialOwnCampaignService()
-
-        # Zonet (GoTrackzo) Service
-        self.zonet = ZonetCampaignService()
-
-        # Pantech Digital Service
-        self.pantech = PantechCampaignService()
-
-        # iCubesWire Service
-        self.icubeswire = IcubeswireCampaignService()
 
         # Affle (Affise API v3.0) Service
         self.affle = AffleCampaignService()
@@ -563,50 +547,6 @@ class CampaignFinderService:
                 total_count = len(combined)
                 meta = {"total": total_count, "page": 1, "per_page": total_count}
 
-            elif net_clean in ("special_own", "own", "direct", "special"):
-                raw = self.special_own.search_campaigns(
-                    query=q_clean,
-                    status=status,
-                    category=category,
-                    country=country_clean,
-                )
-                combined = [self._standardize_item(x, "special_own") for x in raw]
-                total_count = len(combined)
-                meta = {"total": total_count, "page": 1, "per_page": total_count}
-
-            elif net_clean in ("zonet", "gotrackzo"):
-                raw = self.zonet.search_campaigns(
-                    query=q_clean,
-                    status=status,
-                    category=category,
-                    country=country_clean,
-                )
-                combined = [self._standardize_item(x, "zonet") for x in raw]
-                total_count = len(combined)
-                meta = {"total": total_count, "page": 1, "per_page": total_count}
-
-            elif net_clean in ("pantech", "pantech_digital"):
-                raw = self.pantech.search_campaigns(
-                    query=q_clean,
-                    status=status,
-                    category=category,
-                    country=country_clean,
-                )
-                combined = [self._standardize_item(x, "pantech") for x in raw]
-                total_count = len(combined)
-                meta = {"total": total_count, "page": 1, "per_page": total_count}
-
-            elif net_clean in ("icubeswire", "icubes"):
-                raw = self.icubeswire.search_campaigns(
-                    query=q_clean,
-                    status=status,
-                    category=category,
-                    country=country_clean,
-                )
-                combined = [self._standardize_item(x, "icubeswire") for x in raw]
-                total_count = len(combined)
-                meta = {"total": total_count, "page": 1, "per_page": total_count}
-
             elif net_clean in ("affle", "affise"):
                 raw = self.affle.search_campaigns(
                     query=q_clean,
@@ -630,8 +570,8 @@ class CampaignFinderService:
                 total_count = len(combined)
                 meta = {"total": total_count, "page": 1, "per_page": total_count}
 
-            else:  # 'all' networks
-                with ThreadPoolExecutor(max_workers=10) as executor:
+            else:  # 'all' live API networks
+                with ThreadPoolExecutor(max_workers=6) as executor:
                     cuelinks_fut = executor.submit(
                         self._search_cuelinks,
                         q_clean,
@@ -658,34 +598,6 @@ class CampaignFinderService:
                     )
                     admitad_fut = executor.submit(
                         self.admitad.search_campaigns,
-                        q_clean,
-                        status,
-                        category,
-                        country_clean,
-                    )
-                    own_fut = executor.submit(
-                        self.special_own.search_campaigns,
-                        q_clean,
-                        status,
-                        category,
-                        country_clean,
-                    )
-                    zonet_fut = executor.submit(
-                        self.zonet.search_campaigns,
-                        q_clean,
-                        status,
-                        category,
-                        country_clean,
-                    )
-                    pantech_fut = executor.submit(
-                        self.pantech.search_campaigns,
-                        q_clean,
-                        status,
-                        category,
-                        country_clean,
-                    )
-                    icubes_fut = executor.submit(
-                        self.icubeswire.search_campaigns,
                         q_clean,
                         status,
                         category,
@@ -721,18 +633,6 @@ class CampaignFinderService:
                     admitad_items = [self._standardize_item(x, "admitad") for x in admitad_fut.result()]
                     total_count += len(admitad_items)
 
-                    own_items = [self._standardize_item(x, "special_own") for x in own_fut.result()]
-                    total_count += len(own_items)
-
-                    zonet_items = [self._standardize_item(x, "zonet") for x in zonet_fut.result()]
-                    total_count += len(zonet_items)
-
-                    pantech_items = [self._standardize_item(x, "pantech") for x in pantech_fut.result()]
-                    total_count += len(pantech_items)
-
-                    icubes_items = [self._standardize_item(x, "icubeswire") for x in icubes_fut.result()]
-                    total_count += len(icubes_items)
-
                     affle_items = [self._standardize_item(x, "affle") for x in affle_fut.result()]
                     total_count += len(affle_items)
 
@@ -740,11 +640,7 @@ class CampaignFinderService:
                     total_count += len(ac_items)
 
                 combined = (
-                    own_items
-                    + zonet_items
-                    + pantech_items
-                    + icubes_items
-                    + ac_items
+                    ac_items
                     + affle_items
                     + admitad_items
                     + cashkaro_items
@@ -879,15 +775,11 @@ class CampaignFinderService:
             }
 
     def get_networks_summary(self) -> List[Dict[str, Any]]:
-        """Return connected live affiliate networks summary across all 8 networks."""
-        cashkaro_count = len(self.cashkaro._cached_campaigns) if self.cashkaro._cached_campaigns else 235
+        """Return connected live affiliate networks summary across all 6 live API networks."""
+        cashkaro_count = len(self.cashkaro._cached_campaigns) if self.cashkaro._cached_campaigns else 222
         cj_count = 2816
         cuelinks_count = 26504
-        admitad_count = len(self.admitad._cached_campaigns) if self.admitad._cached_campaigns else 779
-        own_count = len(self.special_own._cached_campaigns)
-        zonet_count = len(self.zonet._cached_campaigns)
-        pantech_count = len(self.pantech._cached_campaigns)
-        icubes_count = len(self.icubeswire._cached_campaigns)
+        admitad_count = len(self.admitad._cached_campaigns) if self.admitad._cached_campaigns else 770
         affle_count = self.affle._total_count
         ac_count = self.analytics_cloud._total_count
 
@@ -896,10 +788,6 @@ class CampaignFinderService:
             + cj_count
             + admitad_count
             + cashkaro_count
-            + own_count
-            + zonet_count
-            + pantech_count
-            + icubes_count
             + affle_count
             + ac_count
         )
@@ -908,19 +796,10 @@ class CampaignFinderService:
             {
                 "id": "all",
                 "name": "All Networks",
-                "badge": "10 Live Networks Unified",
+                "badge": "6 Live APIs Unified",
                 "color": "indigo",
                 "icon": "ph-globe",
                 "count": total_count,
-                "status": "connected",
-            },
-            {
-                "id": "special_own",
-                "name": "Special (OWN)",
-                "badge": "Direct Brand Contracts",
-                "color": "purple",
-                "icon": "ph-crown",
-                "count": own_count,
                 "status": "connected",
             },
             {
@@ -957,33 +836,6 @@ class CampaignFinderService:
                 "color": "rose",
                 "icon": "ph-wallet",
                 "count": cashkaro_count,
-                "status": "connected",
-            },
-            {
-                "id": "zonet",
-                "name": "Zonet",
-                "badge": "GoTrackzo API",
-                "color": "blue",
-                "icon": "ph-cube",
-                "count": zonet_count,
-                "status": "connected",
-            },
-            {
-                "id": "pantech",
-                "name": "Pantech Digital",
-                "badge": "Publisher Portal API",
-                "color": "teal",
-                "icon": "ph-lightning",
-                "count": pantech_count,
-                "status": "connected",
-            },
-            {
-                "id": "icubeswire",
-                "name": "iCubesWire",
-                "badge": "Partner Feed",
-                "color": "cyan",
-                "icon": "ph-radio-button",
-                "count": icubes_count,
                 "status": "connected",
             },
             {

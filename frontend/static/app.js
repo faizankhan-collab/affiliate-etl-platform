@@ -3608,15 +3608,11 @@ async function fetchAndRenderCampaigns(options = {}) {
     return;
   }
 
-  let netSearchLabel = "All 10 Networks";
-  if (campaignState.network === "special_own") netSearchLabel = "Special (OWN) Direct Contract";
-  else if (campaignState.network === "cuelinks") netSearchLabel = "Cuelinks API";
+  let netSearchLabel = "All 6 Live API Networks";
+  if (campaignState.network === "cuelinks") netSearchLabel = "Cuelinks API";
   else if (campaignState.network === "admitad") netSearchLabel = "Admitad Official OAuth 2.0 API";
   else if (campaignState.network === "cj") netSearchLabel = "CJ Affiliate Lookup API";
   else if (campaignState.network === "cashkaro") netSearchLabel = "CashKaro Trackier";
-  else if (campaignState.network === "zonet") netSearchLabel = "Zonet (GoTrackzo)";
-  else if (campaignState.network === "pantech") netSearchLabel = "Pantech Digital";
-  else if (campaignState.network === "icubeswire") netSearchLabel = "iCubesWire";
   else if (campaignState.network === "affle") netSearchLabel = "Affle (Affise API v3.0)";
   else if (campaignState.network === "analytics_cloud") netSearchLabel = "Analytics Cloud (Trackier API)";
 
