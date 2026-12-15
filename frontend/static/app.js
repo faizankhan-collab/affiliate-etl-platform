@@ -1102,11 +1102,6 @@ function setupActionButtons() {
   if (optBotIcubeswire) {
     optBotIcubeswire.addEventListener("click", () => syncSingleBot("icubeswire"));
   }
-  if (optBotInrdeals) {
-    optBotInrdeals.addEventListener("click", () => {
-      alert("INRDeals API token is pending support approval (within 24h). Please drag & drop your INRDeals CSV/XLS export into Step 2 for now.");
-    });
-  }
   if (optBotCj) {
     optBotCj.addEventListener("click", () => syncSingleBot("cj"));
   }
