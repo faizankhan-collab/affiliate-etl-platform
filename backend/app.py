@@ -1199,6 +1199,24 @@ async def api_get_campaign_countries():
         raise HTTPException(status_code=500, detail=f"Countries fetch error: {str(e)}")
 
 
+class BetterDealsRequest(BaseModel):
+    items: List[Dict[str, Any]]
+    max_brands: Optional[int] = 35
+
+
+@app.post("/api/etl/better-deals")
+async def api_etl_better_deals(req: BetterDealsRequest):
+    """Cross-check ETL brand rows against live Universal Finder networks for better deals."""
+    try:
+        deals = campaign_finder.find_better_deals(
+            req.items,
+            max_brands=min(max(int(req.max_brands or 35), 1), 60),
+        )
+        return {"success": True, "deals": deals, "count": len(deals)}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Better deals scan error: {str(e)}")
+
+
 @app.get("/api/campaigns/open")
 async def api_open_cuelinks_campaign(
     network: Optional[str] = "cuelinks",

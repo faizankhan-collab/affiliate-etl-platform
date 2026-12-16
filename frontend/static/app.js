@@ -1586,7 +1586,9 @@ async function openSavedReport(reportId) {
     );
 
     renderKPIs(currentSummary);
+    masterBetterDeals = {};
     applyTableFiltersAndSort();
+    scanMasterBetterDeals(currentMasterData);
     if (currentSummary.network_processing_logs) {
       renderProcessingLogs(currentSummary.network_processing_logs);
     }
@@ -2481,7 +2483,9 @@ function restoreAppState() {
       }
 
       renderKPIs(currentSummary);
+      masterBetterDeals = {};
       applyTableFiltersAndSort();
+      scanMasterBetterDeals(currentMasterData);
       if (currentSummary.network_processing_logs) {
         renderProcessingLogs(currentSummary.network_processing_logs);
       }
@@ -2548,7 +2552,9 @@ function handleSuccessResults(response) {
   if (secLogs) secLogs.classList.remove("hidden");
 
   renderKPIs(currentSummary);
+  masterBetterDeals = {};
   applyTableFiltersAndSort();
+  scanMasterBetterDeals(currentMasterData);
   renderProcessingLogs(currentSummary.network_processing_logs || []);
 
   const badgeDates = document.getElementById("badge-table-dates");
@@ -2997,7 +3003,7 @@ function renderMasterTable(rows, totalCount) {
   if (rows.length === 0) {
     const tr = document.createElement("tr");
     tr.innerHTML = `
-      <td colspan="7" class="py-8 text-center text-slate-400 dark:text-slate-500 text-xs">
+      <td colspan="8" class="py-8 text-center text-slate-400 dark:text-slate-500 text-xs">
         <i class="ph-bold ph-funnel-x text-2xl mb-1 inline-block text-slate-300 dark:text-slate-600"></i>
         <p class="font-medium">No matching campaigns found</p>
         <p class="text-[11px] mt-0.5 text-slate-400 dark:text-slate-500">Try clearing filters or search query.</p>
@@ -3037,6 +3043,30 @@ function renderMasterTable(rows, totalCount) {
     const rpcDisplay =
       rpc > 0 && rpc < 0.01 ? rpc.toFixed(4) : rpc.toFixed(2);
 
+    const brandName = String(row["WEBSITE / BRAND"] || "");
+    const deal = masterBetterDeals[brandName];
+    let betterDealHtml = `<span class="text-slate-300 dark:text-slate-600 font-sans text-xs">—</span>`;
+    if (deal) {
+      const badgeCls = deal.is_higher
+        ? "bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-700 dark:text-emerald-300 border-emerald-500/40"
+        : "bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-700 dark:text-indigo-300 border-indigo-500/30";
+      const iconChar = deal.is_higher ? "🏆" : "🔍";
+      betterDealHtml = `
+        <button
+          type="button"
+          onclick="openBetterDealInFinder('${escapeHtml(brandName).replace(/'/g, "\\'")}', '${escapeHtml(deal.better_network_id || "all")}')"
+          title="${escapeHtml(deal.reason || "View on Universal Finder")}"
+          class="inline-flex items-center space-x-1.5 px-2.5 py-1 rounded-lg text-[11px] font-sans font-bold border transition cursor-pointer ${badgeCls}"
+        >
+          <span>${iconChar} ${escapeHtml(deal.better_network_name)}</span>
+          <span class="opacity-80">• ${escapeHtml(deal.payout_display)}</span>
+          <i class="ph-bold ph-arrow-up-right text-[10px]"></i>
+        </button>
+      `;
+    } else if (isScanningBetterDeals) {
+      betterDealHtml = `<span class="inline-flex items-center space-x-1 text-[10px] font-sans text-slate-400"><i class="ph ph-spinner animate-spin"></i><span>Scanning...</span></span>`;
+    }
+
     tr.innerHTML = `
       <td class="py-2.5 px-4 text-center text-slate-400 font-sans text-[11px]">${idx + 1}</td>
       <td class="py-2.5 px-4 font-sans font-medium text-slate-900 dark:text-white">${escapeHtml(row["WEBSITE / BRAND"])}</td>
@@ -3049,10 +3079,64 @@ function renderMasterTable(rows, totalCount) {
       <td class="py-2.5 px-4 text-right ${revClass} font-mono">${formatCurrency(rev)}</td>
       <td class="py-2.5 px-4 text-right ${crClass} font-mono" title="${txs > 0 ? txs + ' transactions' : '0 transactions'}">${crDisplay}</td>
       <td class="py-2.5 px-4 text-right ${rpcClass} font-mono">${rpcDisplay}</td>
+      <td class="py-2.5 px-4 text-left">${betterDealHtml}</td>
     `;
     tbody.appendChild(tr);
   });
 }
+
+let masterBetterDeals = {};
+let isScanningBetterDeals = false;
+
+async function scanMasterBetterDeals(rows) {
+  if (!Array.isArray(rows) || rows.length === 0) return;
+  isScanningBetterDeals = true;
+  applyTableFiltersAndSort();
+  try {
+    const sorted = [...rows].sort(
+      (a, b) => (Number(b["SUM of INTERNAL CLICKS"]) || 0) - (Number(a["SUM of INTERNAL CLICKS"]) || 0)
+    );
+    const payloadItems = sorted.slice(0, 35).map((r) => ({
+      brand: r["WEBSITE / BRAND"],
+      network: r["AFFILIATE NETWORK"],
+      rpc: Number(r["RPCs"]) || 0,
+    }));
+    const res = await fetch("/api/etl/better-deals", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ items: payloadItems, max_brands: 35 }),
+    });
+    if (res.ok) {
+      const data = await res.json();
+      masterBetterDeals = data.deals || {};
+    }
+  } catch (err) {
+    console.warn("Better deals scan skipped:", err);
+  } finally {
+    isScanningBetterDeals = false;
+    applyTableFiltersAndSort();
+  }
+}
+
+window.openBetterDealInFinder = function(brand, networkId) {
+  const navBtn = document.getElementById("nav-btn-campaign-finder");
+  if (navBtn) navBtn.click();
+  setTimeout(() => {
+    const sInput = document.getElementById("campaign-search-input");
+    const btnClear = document.getElementById("btn-clear-campaign-search");
+    if (sInput) {
+      sInput.value = brand;
+      campaignState.query = brand;
+      if (btnClear) btnClear.classList.remove("hidden");
+    }
+    const targetNet = networkId || "all";
+    campaignState.network = targetNet;
+    if (typeof syncNetworkControls === "function") {
+      syncNetworkControls(targetNet);
+    }
+    fetchAndRenderCampaigns({ scrollToResults: true });
+  }, 120);
+};
 
 function renderProcessingLogs(logs) {
   const container = document.getElementById("logs-container");

@@ -874,3 +874,180 @@ class CampaignFinderService:
     def get_countries(self) -> List[Dict[str, Any]]:
         """Return supported country options."""
         return CUELINKS_COUNTRIES
+
+    @staticmethod
+    def _norm_brand_key(name: str) -> str:
+        s = re.sub(r"[^a-z0-9]", "", (name or "").lower())
+        return re.sub(r"(cps|cpc|cpi|cpa|india|store|program|outlet|in|direct|com)$", "", s).strip()
+
+    def _find_deal_for_brand(
+        self,
+        brand: str,
+        current_network: str,
+        current_rpc: float = 0.0,
+    ) -> Optional[Dict[str, Any]]:
+        """Find whether another live network offers a better or alternative deal for a brand."""
+        b_key = self._norm_brand_key(brand)
+        if len(b_key) < 3:
+            return None
+
+        curr_nets = {
+            re.sub(r"[^a-z0-9]", "", n.strip().lower())
+            for n in re.split(r"[,+/|]", current_network or "")
+            if n.strip()
+        }
+        is_bypassed = not curr_nets or any(x in curr_nets for x in ("bypassed", "none", "unmonetized", "na", "0"))
+
+        res = self.search_campaigns(query=brand, network="all", country="in", status="all")
+        items = res.get("results", []) if res.get("success") else []
+        if not items:
+            return None
+
+        # Keep only strong brand matches (exact normalized match or clean prefix match)
+        matched: List[tuple] = []
+        for it in items:
+            it_key = self._norm_brand_key(it.get("brand_name", ""))
+            if not it_key:
+                continue
+            if it_key == b_key:
+                match_tier = 0
+            elif it_key.startswith(b_key) or (len(it_key) >= 4 and b_key.startswith(it_key)):
+                match_tier = 1
+            else:
+                continue
+            if it.get("status") == "paused":
+                continue
+            matched.append((match_tier, it))
+
+        if not matched:
+            return None
+
+        # Separate current network offers vs alternative network offers
+        curr_offers = []
+        alt_offers = []
+        for tier, it in matched:
+            nid_norm = re.sub(r"[^a-z0-9]", "", (it.get("network_id") or "").lower())
+            if not is_bypassed and nid_norm in curr_nets:
+                curr_offers.append((tier, it))
+            else:
+                alt_offers.append((tier, it))
+
+        if not alt_offers:
+            return None
+
+        # Best payout on current network (if found in finder)
+        curr_pct = max(
+            (float(it.get("payout_numeric") or 0) for _, it in curr_offers if "%" in str(it.get("payout_display", ""))),
+            default=0.0,
+        )
+        curr_flat = max(
+            (float(it.get("payout_numeric") or 0) for _, it in curr_offers if "₹" in str(it.get("payout_display", ""))),
+            default=0.0,
+        )
+
+        # Rank alternative offers: exact brand match -> strictly higher payout -> active status -> payout value
+        def alt_score(pair: tuple) -> tuple:
+            tier, it = pair
+            p_disp = str(it.get("payout_display", ""))
+            p_num = float(it.get("payout_numeric") or 0.0)
+            is_pct = "%" in p_disp
+            is_inr = "₹" in p_disp
+            strictly_higher = False
+            if is_pct and curr_pct > 0 and p_num > curr_pct:
+                strictly_higher = True
+            elif is_inr and curr_flat > 0 and p_num > curr_flat:
+                strictly_higher = True
+            elif is_bypassed or current_rpc <= 0:
+                strictly_higher = p_num > 0 or "%" in p_disp or "Dynamic" in p_disp
+            active_rank = 0 if it.get("status") == "active" else 1
+            unit_rank = 0 if (is_pct or is_inr) else 1
+            return (
+                0 if strictly_higher else 1,
+                tier,
+                active_rank,
+                unit_rank,
+                -p_num,
+            )
+
+        alt_offers.sort(key=alt_score)
+        best_tier, best = alt_offers[0]
+        p_disp = str(best.get("payout_display", ""))
+        p_num = float(best.get("payout_numeric") or 0.0)
+        is_pct = "%" in p_disp
+        is_inr = "₹" in p_disp
+
+        is_higher = False
+        if is_pct and curr_pct > 0 and p_num > curr_pct:
+            is_higher = True
+            reason = f"+{p_num - curr_pct:.1f}% higher than {current_network}"
+        elif is_inr and curr_flat > 0 and p_num > curr_flat:
+            is_higher = True
+            reason = f"+₹{p_num - curr_flat:,.0f} higher than {current_network}"
+        elif is_bypassed or current_rpc <= 0:
+            is_higher = True
+            reason = f"Monetize on {best.get('network_name')}"
+        else:
+            reason = f"Also available on {best.get('network_name')}"
+
+        distinct_alts = len({it.get("network_id") for _, it in alt_offers})
+        return {
+            "brand": brand,
+            "better_network_id": best.get("network_id"),
+            "better_network_name": best.get("network_name"),
+            "payout_display": p_disp,
+            "payout_numeric": p_num,
+            "status": best.get("status"),
+            "panel_url": best.get("panel_url") or "",
+            "tracking_url": best.get("tracking_url") or "",
+            "alt_count": distinct_alts,
+            "is_higher": is_higher,
+            "reason": reason,
+        }
+
+    def find_better_deals(
+        self,
+        items: List[Dict[str, Any]],
+        max_brands: int = 35,
+    ) -> Dict[str, Dict[str, Any]]:
+        """Scan a batch of ETL brand rows against live Universal Finder networks."""
+        if not items:
+            return {}
+
+        # Warm cached catalogs once in parallel so per-brand lookups don't race
+        with ThreadPoolExecutor(max_workers=3) as warm_ex:
+            warm_ex.submit(self.admitad.fetch_all)
+            warm_ex.submit(self.cashkaro.fetch_all_campaigns)
+            warm_ex.submit(self.analytics_cloud.fetch_all)
+
+        # Deduplicate & prioritize top brands by clicks / unmonetized potential
+        seen = set()
+        targets = []
+        for row in items:
+            b = str(row.get("brand") or row.get("WEBSITE / BRAND") or "").strip()
+            if not b or b.lower() in seen:
+                continue
+            seen.add(b.lower())
+            targets.append({
+                "brand": b,
+                "network": str(row.get("network") or row.get("AFFILIATE NETWORK") or ""),
+                "rpc": float(row.get("rpc") or row.get("RPCs") or 0.0),
+            })
+            if len(targets) >= max_brands:
+                break
+
+        deals: Dict[str, Dict[str, Any]] = {}
+        with ThreadPoolExecutor(max_workers=6) as ex:
+            futs = {
+                ex.submit(self._find_deal_for_brand, t["brand"], t["network"], t["rpc"]): t["brand"]
+                for t in targets
+            }
+            for fut in as_completed(futs):
+                brand_name = futs[fut]
+                try:
+                    deal = fut.result()
+                    if deal:
+                        deals[brand_name] = deal
+                except Exception:
+                    pass
+
+        return deals
