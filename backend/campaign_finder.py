@@ -957,12 +957,14 @@ class CampaignFinderService:
                 strictly_higher = True
             elif is_inr and curr_flat > 0 and p_num > curr_flat:
                 strictly_higher = True
-            elif is_bypassed or current_rpc <= 0:
-                strictly_higher = p_num > 0 or "%" in p_disp or "Dynamic" in p_disp
+            elif (is_bypassed or current_rpc <= 0) and p_num > 0:
+                strictly_higher = True
             active_rank = 0 if it.get("status") == "active" else 1
+            has_payout_rank = 0 if p_num > 0 else 1
             unit_rank = 0 if (is_pct or is_inr) else 1
             return (
                 0 if strictly_higher else 1,
+                has_payout_rank,
                 tier,
                 active_rank,
                 unit_rank,
@@ -983,7 +985,7 @@ class CampaignFinderService:
         elif is_inr and curr_flat > 0 and p_num > curr_flat:
             is_higher = True
             reason = f"+₹{p_num - curr_flat:,.0f} higher than {current_network}"
-        elif is_bypassed or current_rpc <= 0:
+        elif (is_bypassed or current_rpc <= 0) and p_num > 0:
             is_higher = True
             reason = f"Monetize on {best.get('network_name')}"
         else:
